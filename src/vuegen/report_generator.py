@@ -11,7 +11,9 @@ from .report import ReportType
 from .streamlit_reportview import StreamlitReportView
 from .utils import assert_enum_value, get_logger, load_yaml_config, write_yaml_config
 
-__all__ = ["get_report"]
+# load_yaml_config is exported here too, next to the get_report it feeds, so
+# that registering this module reaches every call the documentation makes.
+__all__ = ["get_report", "load_yaml_config"]
 
 
 def get_report(
