@@ -78,9 +78,11 @@ def get_report(
             raise ValueError(
                 "The output_dir parameter should be a directory, not a file."
             )
-        if not output_dir.exists():
-            logger.info("Creating output directory: %s", output_dir)
-            output_dir.mkdir(parents=True, exist_ok=True)
+    # output_dir is created before the default logger, which puts its log
+    # folder inside output_dir; the creation is logged once a logger exists.
+    output_dir_is_new = not output_dir.exists()
+    if output_dir_is_new:
+        output_dir.mkdir(parents=True, exist_ok=True)
 
     # Initialize logger only if it's not provided
     if logger is None:
@@ -88,6 +90,9 @@ def get_report(
         if output_dir:
             _folder = output_dir / _folder
         logger, _ = get_logger("report", folder=_folder)
+
+    if output_dir_is_new:
+        logger.info("Created output directory: %s", output_dir)
 
     # Create the config manager object
     config_manager = ConfigManager(
