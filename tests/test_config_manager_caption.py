@@ -59,6 +59,21 @@ def test_caption_populated_for_png(tmp_path):
     assert config["caption"] == "Figure caption here."
 
 
+def test_caption_populated_for_html(tmp_path):
+    """Caption is populated from companion .md for an HTML file."""
+    cm = ConfigManager()
+    html_file = tmp_path / "report.html"
+    html_file.write_text("<html><body>Report</body></html>")
+    caption_file = tmp_path / "report.md"
+    caption_file.write_text("HTML report caption.")
+
+    config = cm._create_component_config_fromfile(html_file)
+
+    assert config is not None
+    assert config["component_type"].lower() == "html"
+    assert config["caption"] == "HTML report caption."
+
+
 def test_yamlconfig_scan_retains_static_image_with_caption(tmp_path):
     """Same-stem static image plus .md becomes one captioned static plot."""
     cm = ConfigManager()
@@ -78,6 +93,26 @@ def test_yamlconfig_scan_retains_static_image_with_caption(tmp_path):
     assert component["component_type"].lower() == "plot"
     assert component["plot_type"].lower() == "static"
     assert component["caption"] == "Figure caption here."
+
+
+def test_yamlconfig_scan_retains_html_with_caption(tmp_path):
+    """Same-stem report.html plus report.md becomes one captioned HTML component."""
+    cm = ConfigManager()
+    section_dir = tmp_path / "Results"
+    section_dir.mkdir()
+    html_file = section_dir / "report.html"
+    html_file.write_text("<html><body>Report</body></html>")
+    caption_file = section_dir / "report.md"
+    caption_file.write_text("HTML report caption.")
+
+    yaml_data, _ = cm.create_yamlconfig_fromdir(str(tmp_path))
+
+    (section,) = yaml_data["sections"]
+    assert len(section["components"]) == 1
+    (component,) = section["components"]
+    assert component["file_path"].endswith("report.html")
+    assert component["component_type"].lower() == "html"
+    assert component["caption"] == "HTML report caption."
 
 
 def test_caption_empty_when_no_companion_md(tmp_path):
