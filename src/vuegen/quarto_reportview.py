@@ -58,7 +58,6 @@ class QuartoReportView(r.ReportView):
         else:
             self.report.logger.info("running in a normal Python process")
 
-        self.report.logger.debug("env_vars (QuartoReport): %s", os.environ)
         self.report.logger.debug("PATH: %s", os.environ["PATH"])
         self.report.logger.debug("sys.path: %s", sys.path)
 
