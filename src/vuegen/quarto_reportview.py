@@ -993,6 +993,10 @@ with open(report_dir / '{md_rel_path.as_posix()}', 'r') as markdown_file:
             )
             raise
 
+        # Add caption if available
+        if html.caption:
+            html_content.append(f">{html.caption}\n")
+
         self.report.logger.info(
             "Successfully generated content for HTML: '%s'", html.title
         )
