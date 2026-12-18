@@ -1,3 +1,5 @@
+import logging
+
 from vuegen.config_manager import ConfigManager
 
 
@@ -27,3 +29,35 @@ def test_create_yamlconfig_fromdir_keeps_dots_in_folder_names(tmp_path):
     (subsection,) = section["subsections"]
     assert subsection["title"] == "Sub.Section"
     assert [c["title"] for c in subsection["components"]] == ["My Table"]
+
+
+def test_create_yamlconfig_fromdir_skips_unsupported_files(tmp_path, caplog):
+    """Files with unknown extensions are logged as errors and left out of the config,
+    without failing the config creation."""
+    subsection_dir = tmp_path / "report" / "1_section" / "1_sub"
+    subsection_dir.mkdir(parents=True)
+    (subsection_dir / "1_table.csv").write_text("a,b\n1,2\n")
+    (subsection_dir / "2_data.xyz").write_text("unknown")
+    (subsection_dir / ".hidden").write_text("unknown")
+
+    with caplog.at_level(logging.ERROR):
+        config, _ = ConfigManager().create_yamlconfig_fromdir(str(tmp_path / "report"))
+
+    (section,) = config["sections"]
+    (subsection,) = section["subsections"]
+    assert [c["title"] for c in subsection["components"]] == ["Table"]
+    assert "Unsupported file extension: .xyz" in caplog.text
+    assert "Unsupported file extension: .hidden" in caplog.text
+
+
+def test_create_yamlconfig_fromdir_only_unsupported_files(tmp_path):
+    """A folder with only unknown file types gives a subsection without components."""
+    subsection_dir = tmp_path / "report" / "1_section" / "1_sub"
+    subsection_dir.mkdir(parents=True)
+    (subsection_dir / "data.xyz").write_text("unknown")
+
+    config, _ = ConfigManager().create_yamlconfig_fromdir(str(tmp_path / "report"))
+
+    (section,) = config["sections"]
+    (subsection,) = section["subsections"]
+    assert subsection["components"] == []
