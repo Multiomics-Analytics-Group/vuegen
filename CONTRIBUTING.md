@@ -233,7 +233,9 @@ Once the bioconda PR is merged, the nf-core module can be updated.
 0. Check the nf-core module for VueGen:
    - [nf-core/vuegen](https://github.com/nf-core/modules/tree/master/modules/nf-core/vuegen)
 
-1. Build new containers: [seqera.io/containers](https://seqera.io/containers)
+1. Build new containers on [seqera.io/containers](https://seqera.io/containers).
+   Build both for `amd64` and `arm64`. Make sure to build both for docker and singularity. For
+   singularity click the `https` button before copying the link to the container.
 2. Update the `environment.yml` file and the container urls in the `main.nf` file of
    the nf-core/vuegen module.
 
