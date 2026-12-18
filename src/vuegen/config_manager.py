@@ -344,9 +344,15 @@ class ConfigManager:
                     component_config["plot_type"] = r.PlotType.ALTAIR.value
                 else:
                     component_config["plot_type"] = r.PlotType.PLOTLY.value
-            except Exception:
+            except Exception as e:
                 self.logger.warning(
-                    "Could not parse JSON file %s", file_path, exc_info=True
+                    "Could not parse JSON file %s (%s: %s). Its plot type is set "
+                    "to 'unknown'; check that the file is valid Plotly or Altair "
+                    "JSON.",
+                    file_path,
+                    type(e).__name__,
+                    e,
+                    exc_info=True,
                 )
                 component_config["plot_type"] = "unknown"
         elif file_ext == ".md":
@@ -406,7 +412,14 @@ class ConfigManager:
         """
         caption_file = file_path.with_suffix(".md")
         if caption_file.exists():
-            return caption_file.read_text().strip()
+            try:
+                return caption_file.read_text().strip()
+            except (OSError, UnicodeDecodeError) as e:
+                raise OSError(
+                    f"Could not read caption file '{caption_file}' for "
+                    f"'{file_path}': {e}. Check its permissions and that it is "
+                    "a UTF-8 text file."
+                ) from e
         return ""
 
     def _read_description_file(self, folder_path: Path) -> str:
@@ -434,7 +447,13 @@ class ConfigManager:
             raise ValueError(f"Provided path is not a directory: {folder_path}")
         for candidate in sorted(folder_path.iterdir()):
             if candidate.is_file() and is_description_file(candidate):
-                ret = candidate.read_text().strip()
+                try:
+                    ret = candidate.read_text().strip()
+                except (OSError, UnicodeDecodeError) as e:
+                    raise OSError(
+                        f"Could not read description file '{candidate}': {e}. "
+                        "Check its permissions and that it is a UTF-8 text file."
+                    ) from e
                 return f"{ret}\n"
         return ""
 
@@ -663,8 +682,16 @@ class ConfigManager:
             If the YAML config file is corrupted or contains missing/invalid values.
         """
         # Create a Report object from metadata
+        try:
+            report_title = config["report"]["title"]
+        except (KeyError, TypeError) as e:
+            raise ValueError(
+                "The report config is missing the required 'report' -> 'title' "
+                "entry. Add a 'report:' block with a 'title:' to the YAML file."
+            ) from e
+
         report = r.Report(
-            title=config["report"]["title"],
+            title=report_title,
             logger=self.logger,
             sections=[],
             description=config["report"].get("description"),
@@ -698,9 +725,17 @@ class ConfigManager:
         section : Section
             A Section object populated with the provided metadata.
         """
+        try:
+            section_title = section_data["title"]
+        except KeyError as e:
+            raise ValueError(
+                "A section in the report config is missing the required key "
+                f"'title' (section keys found: {sorted(section_data, key=str)})."
+            ) from e
+
         # Initialize the Section object
         section = r.Section(
-            title=section_data["title"],
+            title=section_title,
             subsections=[],
             description=section_data.get("description"),
         )
@@ -730,9 +765,17 @@ class ConfigManager:
         subsection : Subsection
             A Subsection object populated with the provided metadata.
         """
+        try:
+            subsection_title = subsection_data["title"]
+        except KeyError as e:
+            raise ValueError(
+                "A subsection in the report config is missing the required key "
+                f"'title' (subsection keys found: {sorted(subsection_data, key=str)})."
+            ) from e
+
         # Initialize the Subsection object
         subsection = r.Subsection(
-            title=subsection_data["title"],
+            title=subsection_title,
             components=[],
             description=subsection_data.get("description"),
         )
@@ -758,6 +801,36 @@ class ConfigManager:
         Component
             A Component object (Plot, DataFrame, or Markdown) populated with the
             provided metadata.
+        """
+        try:
+            return self._dispatch_component_creation(component_data)
+        except KeyError as e:
+            missing_key = e.args[0] if e.args else "unknown"
+            component_title = component_data.get("title", "<no title>")
+            raise ValueError(
+                f"Component '{component_title}' in the report config is missing "
+                f"the required key '{missing_key}' "
+                f"(component type: {component_data.get('component_type')})."
+            ) from e
+
+    def _dispatch_component_creation(self, component_data: dict) -> r.Component:
+        """
+        Creates the component object matching the type given in the component data.
+
+        Parameters
+        ----------
+        component_data : dict
+            A dictionary containing component metadata.
+
+        Returns
+        -------
+        Component
+            A Component object populated with the provided metadata.
+
+        Raises
+        ------
+        KeyError
+            If a required key is missing from the component data.
         """
         # Determine the component type
         component_type = assert_enum_value(
@@ -906,7 +979,11 @@ class ConfigManager:
                 parsed_body = json.loads(request_body)
             except json.JSONDecodeError as e:
                 self.logger.exception("Failed to parse request_body JSON")
-                raise ValueError("Invalid JSON in request_body.") from e
+                raise ValueError(
+                    f"Invalid JSON in request_body of API call "
+                    f"'{component_data.get('title')}' "
+                    f"(line {e.lineno}, column {e.colno}): {e.msg}."
+                ) from e
 
         return r.APICall(
             title=component_data["title"],

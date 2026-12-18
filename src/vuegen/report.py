@@ -229,10 +229,10 @@ class Plot(Component):
 
             # Check if the file extension matches any Enum value
             if not any(file_extension == fmt.value_with_dot for fmt in NetworkFormat):
-                self.logger.error(
-                    "Unsupported file extension: %s. Supported extensions are: %s",
-                    file_extension,
-                    ", ".join(fmt.value for fmt in NetworkFormat),
+                raise ValueError(
+                    f"Unsupported file extension '{file_extension}'. Supported "
+                    "extensions are: "
+                    f"{', '.join(fmt.value for fmt in NetworkFormat)}."
                 )
 
             # Handle HTML files for pyvis interactive networks
@@ -250,12 +250,11 @@ class Plot(Component):
                 delimiter = "," if file_extension == ".csv" else "\\t"
                 try:
                     df_net = pd.read_csv(file_stream, delimiter=delimiter)
-                except pd.errors.ParserError:
-                    self.logger.exception(
-                        "Error parsing CSV/TXT file %s. "
-                        "Please check the file format or delimiter.",
-                        self.file_path,
-                    )
+                except pd.errors.ParserError as e:
+                    raise ValueError(
+                        f"Error parsing CSV/TXT file: {e}. "
+                        "Please check the file format or delimiter."
+                    ) from e
 
                 if self.csv_network_format == CSVNetworkFormat.EDGELIST:
                     # Assert that "source" and "target" columns
@@ -265,10 +264,9 @@ class Plot(Component):
                         missing_cols = ", ".join(
                             required_columns.difference(df_net.columns)
                         )
-                        self.logger.error(
+                        raise ValueError(
                             "CSV network file must contain 'source' and 'target'"
-                            " columns. Missing columns: %s.",
-                            missing_cols,
+                            f" columns. Missing columns: {missing_cols}."
                         )
 
                     # Use additional columns as edge attributes,
@@ -301,9 +299,9 @@ class Plot(Component):
                     )
                     return G
                 else:
-                    self.logger.error(
-                        "Unsupported format for CSV/TXT file: %s.",
-                        self.csv_network_format,
+                    raise ValueError(
+                        "Unsupported network format for CSV/TXT file: "
+                        f"{self.csv_network_format}."
                     )
 
             # Handle other formats using the mapping and return the NetworkX graph
@@ -313,9 +311,12 @@ class Plot(Component):
             self.logger.info("Successfully read network from file: %s.", self.file_path)
             return G
         except Exception as e:
-            self.logger.exception("Error occurred while reading network file")
+            self.logger.exception(
+                "Error occurred while reading network file %s", self.file_path
+            )
             raise RuntimeError(
-                "An error occurred while reading the network file."
+                f"An error occurred while reading the network file "
+                f"'{self.file_path}': {type(e).__name__}: {e}"
             ) from e
 
     def save_network_image(
@@ -367,8 +368,11 @@ class Plot(Component):
             plt.clf()
             self.logger.info("Network image saved successfully at: %s.", output_file)
         except Exception as e:
-            self.logger.exception("Failed to save the network image")
-            raise RuntimeError("Failed to save the network image.") from e
+            self.logger.exception("Failed to save the network image: %s", output_file)
+            raise RuntimeError(
+                f"Failed to save the network image to '{output_file}': "
+                f"{type(e).__name__}: {e}"
+            ) from e
 
     def create_and_save_pyvis_network(self, G: nx.Graph, output_file: str) -> Network:
         """
@@ -438,8 +442,13 @@ class Plot(Component):
             return net
 
         except Exception as e:
-            self.logger.exception("Failed to create and save PyVis network")
-            raise RuntimeError("Failed to create and save the PyVis network.") from e
+            self.logger.exception(
+                "Failed to create and save PyVis network: %s", output_file
+            )
+            raise RuntimeError(
+                f"Failed to create and save the PyVis network to '{output_file}': "
+                f"{type(e).__name__}: {e}"
+            ) from e
 
     def _add_size_attribute(self, G: nx.Graph) -> nx.Graph:
         """
@@ -632,7 +641,9 @@ class APICall(Component):
         Returns
         -------
         response : Optional[dict]
-            The JSON response from the API, or None if the request fails.
+            The JSON response from the API, or None if the request fails or the
+            response is not valid JSON. The failure is not raised: the reason
+            (URL, method, status code) is logged, and callers must handle None.
         """
         request_body_to_send = (
             dynamic_request_body
@@ -662,8 +673,22 @@ class APICall(Component):
                 "Request successful with status code %d.", response.status_code
             )
             return response.json()
-        except requests.exceptions.RequestException:
-            self.logger.exception("API request failed")
+        except (requests.exceptions.RequestException, ValueError) as e:
+            # ValueError covers a response body that is not valid JSON
+            failed_response = getattr(e, "response", None)
+            status_description = (
+                f"status {failed_response.status_code}"
+                if failed_response is not None
+                else "no HTTP response"
+            )
+            self.logger.exception(
+                "API request '%s' failed: %s %s (%s). Check the URL, "
+                "headers and network access.",
+                self.title,
+                self.method,
+                self.api_url,
+                status_description,
+            )
             return None
 
 

@@ -132,8 +132,14 @@ def is_pyvis_html(filepath: str) -> bool:
 
     """
     # Parse the HTML file
-    with open(filepath, "r", encoding="utf-8") as f:
-        soup = BeautifulSoup(f, "html.parser")
+    try:
+        with open(filepath, "r", encoding="utf-8") as f:
+            soup = BeautifulSoup(f, "html.parser")
+    except (OSError, UnicodeDecodeError) as e:
+        raise OSError(
+            f"Could not read HTML file '{filepath}' to check whether it is a Pyvis "
+            f"network: {e}. Check that the file exists, is readable and is UTF-8."
+        ) from e
 
     # Validate both conditions
     pyvis_identifier_valid = bool(soup.find("div", {"id": "mynetwork"}))
@@ -387,8 +393,14 @@ def fetch_file_stream(file_path: str, timeout: int = TIMEOUT) -> StringIO:
             raise FileNotFoundError(
                 f"The file at {file_path} was not found or cannot be accessed."
             )
-        with open(file_path, "r") as file:
-            return StringIO(file.read())
+        try:
+            with open(file_path, "r") as file:
+                return StringIO(file.read())
+        except (OSError, UnicodeDecodeError) as e:
+            raise OSError(
+                f"Could not read file '{file_path}': {e}. "
+                "Check the file permissions and that it is a text file."
+            ) from e
 
 
 # FILE_CONVERSION
@@ -423,6 +435,11 @@ def cyjs_to_networkx(file_path: str, name: str = "name", ident: str = "id") -> n
         If the data format is invalid or missing required elements, such as 'id'
         or 'name' for nodes.
     """
+    # A file-like object has no path, so describe it for error messages
+    source_description = (
+        "the provided file stream" if hasattr(file_path, "read") else file_path
+    )
+
     try:
         # If file_path is a file-like object (e.g., StringIO), read from it
         if hasattr(file_path, "read"):
@@ -480,8 +497,22 @@ def cyjs_to_networkx(file_path: str, name: str = "name", ident: str = "id") -> n
                 graph.edges[sour, targ].update(edge_data)
         return graph
 
+    except json.JSONDecodeError as e:
+        raise ValueError(
+            f"Invalid JSON in Cytoscape file '{source_description}' "
+            f"(line {e.lineno}, column {e.colno}): {e.msg}."
+        ) from e
+    except OSError as e:
+        raise OSError(
+            f"Could not read Cytoscape file '{source_description}': {e}."
+        ) from e
     except KeyError as e:
-        raise ValueError("Missing required key in data.") from e
+        missing_key = e.args[0] if e.args else "unknown"
+        raise ValueError(
+            f"Missing required key '{missing_key}' in Cytoscape file "
+            f"'{source_description}'. A .cyjs file needs 'elements' with "
+            "'nodes' and 'edges' lists, each item holding a 'data' object."
+        ) from e
 
 
 def pyvishtml_to_networkx(html_file: str) -> nx.Graph:
@@ -510,8 +541,19 @@ def pyvishtml_to_networkx(html_file: str) -> nx.Graph:
         html_content = html_file.getvalue()
     else:
         # Otherwise, treat it as a file path
-        with open(html_file, "r", encoding="utf-8") as f:
-            html_content = f.read()
+        try:
+            with open(html_file, "r", encoding="utf-8") as f:
+                html_content = f.read()
+        except (OSError, UnicodeDecodeError) as e:
+            raise OSError(
+                f"Could not read Pyvis HTML file '{html_file}': {e}. "
+                "Check that the file exists, is readable and is UTF-8."
+            ) from e
+
+    # A stream has no path, so describe it for error messages
+    source_description = (
+        "the provided HTML stream" if isinstance(html_file, StringIO) else html_file
+    )
 
     soup = BeautifulSoup(html_content, "html.parser")
 
@@ -520,16 +562,26 @@ def pyvishtml_to_networkx(html_file: str) -> nx.Graph:
         "script", text=lambda x: x and "nodes = new vis.DataSet" in x
     )
     if not script_tag:
-        raise ValueError("Could not find network data in the provided HTML file.")
+        raise ValueError(
+            f"Could not find network data in HTML file '{source_description}'. "
+            "Expected a Pyvis export with a 'nodes = new vis.DataSet(' script."
+        )
 
     # Parse the nodes and edges
     script_text = script_tag.string
-    nodes_json = json.loads(
-        script_text.split("nodes = new vis.DataSet(")[1].split(");")[0]
-    )
-    edges_json = json.loads(
-        script_text.split("edges = new vis.DataSet(")[1].split(");")[0]
-    )
+    try:
+        nodes_json = json.loads(
+            script_text.split("nodes = new vis.DataSet(")[1].split(");")[0]
+        )
+        edges_json = json.loads(
+            script_text.split("edges = new vis.DataSet(")[1].split(");")[0]
+        )
+    except (IndexError, json.JSONDecodeError) as e:
+        raise ValueError(
+            f"Could not parse the nodes/edges data in HTML file "
+            f"'{source_description}': {e}. Check that it is an unmodified "
+            "Pyvis export."
+        ) from e
 
     # Create a NetworkX graph
     graph = nx.Graph()
@@ -538,14 +590,23 @@ def pyvishtml_to_networkx(html_file: str) -> nx.Graph:
     for node in nodes_json:
         node_id = node.pop("id", None)
         if node_id is None:
-            raise ValueError("Node is missing an 'id' attribute.")
+            raise ValueError(
+                f"A node in HTML file '{source_description}' is missing an "
+                "'id' attribute."
+            )
 
         graph.add_node(node_id, **node)
 
     # Add edges
     for edge in edges_json:
-        source = edge.pop("from")
-        target = edge.pop("to")
+        try:
+            source = edge.pop("from")
+            target = edge.pop("to")
+        except KeyError as e:
+            raise ValueError(
+                f"An edge in HTML file '{source_description}' is missing the "
+                f"{e} key."
+            ) from e
         graph.add_edge(source, target, **edge)
 
     # Relabel nodes to use 'name' as the identifier, or 'id' if 'name' is unavailable
@@ -590,11 +651,23 @@ def load_yaml_config(file_path: str | Path) -> dict:
         raise FileNotFoundError(f"The config file at {file_path} was not found.")
 
     # Load the YAML configuration file
-    with open(file_path, "r") as file:
-        try:
+    try:
+        with open(file_path, "r") as file:
             config = yaml.safe_load(file)
-        except yaml.YAMLError as exc:
-            raise ValueError("Error parsing YAML file.") from exc
+    except OSError as e:
+        raise OSError(f"Could not read the config file '{file_path}': {e}.") from e
+    except yaml.YAMLError as exc:
+        # MarkedYAMLError carries the line and column of the problem
+        problem_mark = getattr(exc, "problem_mark", None)
+        location = (
+            f" at line {problem_mark.line + 1}, column {problem_mark.column + 1}"
+            if problem_mark is not None
+            else ""
+        )
+        problem = getattr(exc, "problem", None) or str(exc)
+        raise ValueError(
+            f"Error parsing YAML file '{file_path}'{location}: {problem}."
+        ) from exc
 
     return config
 
@@ -619,7 +692,14 @@ def write_yaml_config(yaml_data: dict, directory_path: Path) -> Path:
     assert isinstance(directory_path, Path), "directory_path must be a Path object."
 
     # Generate the output YAML file path based on the folder name
-    _name = yaml_data["report"]["title"].replace(" ", "_").lower()
+    try:
+        report_title = yaml_data["report"]["title"]
+    except (KeyError, TypeError) as e:
+        raise ValueError(
+            "Cannot name the YAML config file: the generated data has no "
+            "'report' -> 'title' entry."
+        ) from e
+    _name = report_title.replace(" ", "_").lower()
     output_yaml = directory_path / f"{_name}_config.yaml"
 
     # Ensure the directory exists (but don't create a new folder)
@@ -627,8 +707,14 @@ def write_yaml_config(yaml_data: dict, directory_path: Path) -> Path:
         raise FileNotFoundError(f"The directory {directory_path} does not exist.")
 
     # Now write the YAML file
-    with open(output_yaml, "w", encoding="utf-8") as yaml_file:
-        yaml.dump(yaml_data, yaml_file, default_flow_style=False, sort_keys=False)
+    try:
+        with open(output_yaml, "w", encoding="utf-8") as yaml_file:
+            yaml.dump(yaml_data, yaml_file, default_flow_style=False, sort_keys=False)
+    except OSError as e:
+        raise OSError(
+            f"Could not write the YAML config file '{output_yaml}': {e}. "
+            "Check that the directory is writable."
+        ) from e
 
     # Return the path to the written file
     return output_yaml

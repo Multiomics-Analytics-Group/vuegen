@@ -668,10 +668,11 @@ class QuartoReportView(r.ReportView):
                 self.report.logger.warning("Unsupported plot type: %s", plot.plot_type)
         except Exception:
             self.report.logger.exception(
-                "Error generating content for '%s' plot '%s' '%s'",
+                "Error generating content for '%s' plot '%s' '%s' (file: %s)",
                 plot.plot_type,
                 plot.id,
                 plot.title,
+                plot.file_path,
             )
             raise
 
@@ -801,10 +802,12 @@ with open(report_dir /'{plot_rel_path}', 'r') as plot_file:
             if not any(
                 file_extension == fmt.value_with_dot for fmt in r.DataFrameFormat
             ):
-                self.report.logger.error(
-                    "Unsupported file extension: %s. Supported extensions are: %s.",
-                    file_extension,
-                    ", ".join(fmt.value for fmt in r.DataFrameFormat),
+                # Fail here with a clear message instead of a bare KeyError later
+                raise ValueError(
+                    f"Unsupported file extension '{file_extension}' for DataFrame "
+                    f"'{dataframe.title}' ({dataframe.file_path}). Supported "
+                    "extensions are: "
+                    f"{', '.join(fmt.value for fmt in r.DataFrameFormat)}."
                 )
 
             # Build the file path (URL or local file)
@@ -870,8 +873,9 @@ with open(report_dir /'{plot_rel_path}', 'r') as plot_file:
 
         except Exception:
             self.report.logger.exception(
-                "Error generating content for DataFrame: %s",
+                "Error generating content for DataFrame '%s' (file: %s)",
                 dataframe.title,
+                dataframe.file_path,
             )
             raise
         # Add caption if available
@@ -930,8 +934,9 @@ with open(report_dir / '{md_rel_path.as_posix()}', 'r') as markdown_file:
 
         except Exception:
             self.report.logger.exception(
-                "Error generating content for Markdown: %s",
+                "Error generating content for Markdown '%s' (file: %s)",
                 markdown.title,
+                markdown.file_path,
             )
             raise
 
@@ -1027,8 +1032,9 @@ with open(report_dir / '{md_rel_path.as_posix()}', 'r') as markdown_file:
 
         except Exception:
             self.report.logger.exception(
-                "Error generating content for HTML: %s",
+                "Error generating content for HTML '%s' (file: %s)",
                 html.title,
+                html.file_path,
             )
             raise
 
