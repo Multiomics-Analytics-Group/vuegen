@@ -37,20 +37,57 @@ def test_unique_labels_with_same_stem_files(tmp_path):
 
     (data_dir / "metadata_samples.md").write_text("# Metadata Samples\nSome content.")
 
-    report_dir, _ = get_report(
-        "html",
-        dir_path=str(data_dir),
-        output_dir=output_dir,
-    )
+    import logging
 
-    qmd_path = output_dir / "quarto_report" / "quarto_report.qmd"
+    from vuegen import report as r
+    from vuegen.quarto_reportview import QuartoReportView
+
+    logger = logging.getLogger(__name__)
+    title = "Metadata Samples"
+    csv = r.DataFrame(
+        title=title,
+        logger=logger,
+        file_format=r.DataFrameFormat.CSV,
+        file_path=str(data_dir / "metadata_samples.csv"),
+    )
+    xlsx = r.DataFrame(
+        title=title,
+        logger=logger,
+        file_format=r.DataFrameFormat.XLSX,
+        file_path=str(data_dir / "metadata_samples.xlsx"),
+    )
+    markdown = r.Markdown(
+        title=title,
+        logger=logger,
+        file_path=str(data_dir / "metadata_samples.md"),
+    )
+    # Make the collision independent of counters advanced by other tests.
+    csv.id = markdown.id = 1
+    xlsx.id = 2
+    report = r.Report(
+        title="Test Report",
+        logger=logger,
+        sections=[r.Section(title="Data", components=[csv, xlsx, markdown])],
+    )
+    report_dir = output_dir / "quarto_report"
+    view = QuartoReportView(
+        report=report,
+        report_type=r.ReportType.HTML,
+        output_dir=report_dir,
+        static_dir=report_dir / "static",
+    )
+    view.generate_report()
+
+    qmd_path = report_dir / "quarto_report.qmd"
     assert qmd_path.exists(), f"QMD file not found at {qmd_path}"
-
     labels = _get_labels_from_qmd(qmd_path)
-    assert len(labels) == len(set(labels)), (
-        f"Duplicate Quarto cell labels found: "
-        f"{[l for l in labels if labels.count(l) > 1]}"
-    )
+    assert [label for label in labels if label.startswith(title)] == [
+        "Metadata Samples 1",
+        "Metadata Samples 2",
+        "Metadata Samples 1-1",
+    ]
+    normalized = [re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-") for label in labels]
+    assert len(normalized) == len(set(normalized)), f"Duplicate labels: {labels}"
 
 
 def test_unique_labels_no_collision(tmp_path):

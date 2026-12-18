@@ -99,11 +99,16 @@ class QuartoReportView(r.ReportView):
             A unique cell label string.
         """
         normalized = re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-")
-        if normalized not in self._used_labels:
-            self._used_labels[normalized] = 0
-            return label
-        self._used_labels[normalized] += 1
-        return f"{label}-{self._used_labels[normalized]}"
+        candidate = label
+        candidate_key = normalized
+        counter = self._used_labels.get(normalized, 0)
+        while candidate_key in self._used_labels:
+            counter += 1
+            candidate = f"{label}-{counter}"
+            candidate_key = re.sub(r"[^a-z0-9]+", "-", candidate.lower()).strip("-")
+        self._used_labels[normalized] = counter
+        self._used_labels[candidate_key] = 0
+        return candidate
 
     def generate_report(self, output_dir: Path | None = None) -> None:
         """
