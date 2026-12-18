@@ -141,15 +141,12 @@ class TestFilterFilesDedup:
         names = [p.name for p in result]
         assert names == ["table.xlsx"]
 
-    def test_unknown_extension_always_kept(self, tmp_path, manager):
+    def test_extension_without_priority_not_deduplicated(self, tmp_path, manager):
+        """Extensions outside _DEDUP_PRIORITY (e.g. .rst) are not removed by the
+        filter, even if a prioritised file (e.g. .csv) has the same stem. Whether
+        they become components is decided later (unsupported files are skipped)."""
         files = _make_files(tmp_path, ["notes.rst", "notes.csv"])
-        # .rst is not in _DEDUP_PRIORITY so both stems differ in priority lookup
-        result = manager._filter_files_by_type(files)
-        # stems differ ("notes" but different extensions – .rst has no priority so it
-        # stays), .csv also stays because it's a different stem_map key check:
-        # actually both have stem "notes" but only .csv is in _DEDUP_PRIORITY;
-        # .rst goes to non_priority, so result must contain both.
-        names = [p.name for p in result]
+        names = [p.name for p in manager._filter_files_by_type(files)]
         assert "notes.rst" in names
         assert "notes.csv" in names
 
