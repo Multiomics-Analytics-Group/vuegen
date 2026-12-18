@@ -28,5 +28,29 @@ def get_sheet_names(
     -------
     list[str]
         List of sheet names.
+
+    Raises
+    ------
+    ImportError
+        If the Excel engine needed to read the file is not installed.
+    ValueError
+        If the file cannot be read as an Excel workbook.
+    FileNotFoundError
+        If the file does not exist.
     """
-    return pd.ExcelFile(file_path).sheet_names
+    try:
+        return pd.ExcelFile(file_path).sheet_names
+    except ImportError as e:
+        raise ImportError(
+            f"Could not read the sheet names of Excel file '{file_path}': a "
+            f"required Excel engine is missing ({e}). Install it, for example "
+            "with `pip install openpyxl` for .xlsx files or `pip install xlrd` "
+            "for .xls files."
+        ) from e
+    except FileNotFoundError as e:
+        raise FileNotFoundError(f"Excel file '{file_path}' was not found.") from e
+    except ValueError as e:
+        raise ValueError(
+            f"Could not read '{file_path}' as an Excel file: {e}. "
+            "Check that it is a valid .xls or .xlsx workbook."
+        ) from e

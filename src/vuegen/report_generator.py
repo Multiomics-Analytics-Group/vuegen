@@ -103,7 +103,12 @@ def get_report(
 
     if dir_path:
         # Generate configuration from the provided directory
-        yaml_data, _ = config_manager.create_yamlconfig_fromdir(dir_path)
+        try:
+            yaml_data, _ = config_manager.create_yamlconfig_fromdir(dir_path)
+        except OSError as e:
+            raise OSError(
+                f"Could not build a report config from directory '{dir_path}': {e}"
+            ) from e
         # yaml_data has under report a title created based on the directory name
         config_path = write_yaml_config(yaml_data, output_dir)
         logger.info("Configuration file generated at %s", config_path)
@@ -112,7 +117,15 @@ def get_report(
     report_config = load_yaml_config(config_path)
 
     # Load report object and metadata
-    report, _ = config_manager.initialize_report(report_config)
+    try:
+        report, _ = config_manager.initialize_report(report_config)
+    except (KeyError, TypeError, ValueError) as e:
+        source = (
+            f"the config generated from directory '{dir_path}'"
+            if dir_path
+            else f"config file '{config_path}'"
+        )
+        raise ValueError(f"Invalid report definition in {source}: {e}") from e
 
     # Validate and convert the report type to its enum value
     report_type = assert_enum_value(ReportType, report_type, logger)

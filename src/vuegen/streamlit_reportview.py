@@ -762,10 +762,11 @@ close-streamlit-app-with-button-click/35132/5
                 self.report.logger.warning("Unsupported plot type: %s", plot.plot_type)
         except Exception:
             self.report.logger.exception(
-                "Error generating content for '%s' plot '%s' '%s'",
+                "Error generating content for '%s' plot '%s' '%s' (file: %s)",
                 plot.plot_type,
                 plot.id,
                 plot.title,
+                plot.file_path,
             )
             raise
 
@@ -870,14 +871,13 @@ close-streamlit-app-with-button-click/35132/5
             if not any(
                 file_extension == fmt.value_with_dot for fmt in r.DataFrameFormat
             ):
-                self.report.logger.error(
-                    "Unsupported file extension: %s. Supported extensions are: %s.",
-                    file_extension,
-                    ", ".join(fmt.value for fmt in r.DataFrameFormat),
+                # Fail here with a clear message instead of a bare KeyError later
+                raise ValueError(
+                    f"Unsupported file extension '{file_extension}' for DataFrame "
+                    f"'{dataframe.title}' ({dataframe.file_path}). Supported "
+                    "extensions are: "
+                    f"{', '.join(fmt.value for fmt in r.DataFrameFormat)}."
                 )
-                # return []  # Skip execution if unsupported file extension
-                # Should it not return here?
-                # Can we even call the method with an unsupported file extension?
 
             # Build the file path (URL or local file)
             if is_url(dataframe.file_path):
@@ -955,8 +955,9 @@ close-streamlit-app-with-button-click/35132/5
                     df_index += 1"""))
         except Exception:
             self.report.logger.exception(
-                "Error generating content for DataFrame: %s",
+                "Error generating content for DataFrame '%s' (file: %s)",
                 dataframe.title,
+                dataframe.file_path,
             )
             raise
 
@@ -1020,8 +1021,9 @@ close-streamlit-app-with-button-click/35132/5
             )
         except Exception:
             self.report.logger.exception(
-                "Error generating content for Markdown: %s",
+                "Error generating content for Markdown '%s' (file: %s)",
                 markdown.title,
+                markdown.file_path,
             )
             raise
 
@@ -1083,8 +1085,9 @@ close-streamlit-app-with-button-click/35132/5
 
         except Exception:
             self.report.logger.exception(
-                "Error generating content for HTML: %s",
+                "Error generating content for HTML '%s' (file: %s)",
                 html.title,
+                html.file_path,
             )
             raise
 
@@ -1125,11 +1128,21 @@ close-streamlit-app-with-button-click/35132/5
         )
         try:
             apicall_response = apicall.make_api_request()
+            if apicall_response is None:
+                self.report.logger.warning(
+                    "API call '%s' (%s %s) returned no data, so the report "
+                    "will show None for it. See the earlier log for the reason.",
+                    apicall.title,
+                    apicall.method,
+                    apicall.api_url,
+                )
             apicall_content.append(f"""st.write({apicall_response})\n""")
         except Exception:
             self.report.logger.exception(
-                "Error generating content for APICall: %s",
+                "Error generating content for APICall '%s' (%s %s)",
                 apicall.title,
+                apicall.method,
+                apicall.api_url,
             )
             raise
 
