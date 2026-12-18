@@ -3,6 +3,34 @@
 All notable changes to this project are documented in this file. It was automatically generated with
 the [changelog-from-release](https://github.com/rhysd/changelog-from-release) tool.
 
+<a id="v0.7.1"></a>
+# [v0.7.1](https://github.com/Multiomics-Analytics-Group/vuegen/releases/tag/v0.7.1) - 2026-12-18
+
+minor cosmetic updates
+
+## Documentation
+* Document markdown caption files for components by [@enryH](https://github.com/enryH) in [#206](https://github.com/Multiomics-Analytics-Group/vuegen/pull/206)
+
+## improvements, bug fixes
+* Fix duplicate Quarto cell label error when same-stem files coexist by [@enryH](https://github.com/enryH) with [@Copilot](https://github.com/Copilot) in [#193](https://github.com/Multiomics-Analytics-Group/vuegen/pull/193)
+* Fix type annotations of get_report and its helpers by [@Skitionek](https://github.com/Skitionek) in [#208](https://github.com/Multiomics-Analytics-Group/vuegen/pull/208)
+* fix: limit public API and fix docs replay findings by [@Skitionek](https://github.com/Skitionek) in [#213](https://github.com/Multiomics-Analytics-Group/vuegen/pull/213)
+* fix: name the file, URL or key in config, table and report errors by [@Skitionek](https://github.com/Skitionek) in [#215](https://github.com/Multiomics-Analytics-Group/vuegen/pull/215)
+
+## Development related
+* :art: add instructions for bioconda and nf-core modules to CONTRIBUTING by [@enryH](https://github.com/enryH) in [#205](https://github.com/Multiomics-Analytics-Group/vuegen/pull/205)
+* ci: pin ruff to 0.16.0 to fix failing lint by [@Skitionek](https://github.com/Skitionek) in [#210](https://github.com/Multiomics-Analytics-Group/vuegen/pull/210)
+* Use latest Ruff with Python 3.10 compatibility by [@enryH](https://github.com/enryH) with [@Copilot](https://github.com/Copilot) in [#212](https://github.com/Multiomics-Analytics-Group/vuegen/pull/212)
+
+
+## New Contributors
+* [@Skitionek](https://github.com/Skitionek) made their first contribution in [#210](https://github.com/Multiomics-Analytics-Group/vuegen/pull/210)
+
+**Full Changelog**: https://github.com/Multiomics-Analytics-Group/vuegen/compare/v0.7.0...v0.7.1
+
+[Changes][v0.7.1]
+
+
 <a id="v0.7.0"></a>
 # [v0.7.0 💥](https://github.com/Multiomics-Analytics-Group/vuegen/releases/tag/v0.7.0) - 2026-09-18
 
@@ -260,6 +288,7 @@ More information regarding the app and builds can be found in the [GUI README](h
 [Changes][v0.1.0]
 
 
+[v0.7.1]: https://github.com/Multiomics-Analytics-Group/vuegen/compare/v0.7.0...v0.7.1
 [v0.7.0]: https://github.com/Multiomics-Analytics-Group/vuegen/compare/v0.6.0...v0.7.0
 [v0.6.0]: https://github.com/Multiomics-Analytics-Group/vuegen/compare/v0.5.1...v0.6.0
 [v0.5.1]: https://github.com/Multiomics-Analytics-Group/vuegen/compare/v0.5.0...v0.5.1
