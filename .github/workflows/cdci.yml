@@ -306,7 +306,7 @@ jobs:
           cd gui/dist/
           ls -lh
           echo "Zip single file"
-          zip -r vuegen_gui_${{ matrix.os.label }}.zip vuegen_gui
+          zip -r vuegen_gui_${{ matrix.os.label }}_terminal.zip vuegen_gui
           echo "Uploading..."
           gh release upload $GITHUB_REF_NAME vuegen_gui_${{ matrix.os.label }}_terminal.zip
         # .app is folder that needs to be zipped
