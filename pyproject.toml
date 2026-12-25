@@ -13,7 +13,7 @@ version = "0.0.0"
 
 [tool.poetry.dependencies]
 python = ">=3.11,<4.0"
-streamlit = "^1.48.0"
+streamlit = "^1.56.0"                                 # st.iframe was added in 1.56
 streamlit-aggrid = "*"
 quarto-cli = "*"
 plotly = "^5.15.0"
@@ -22,7 +22,7 @@ pandas = { extras = ["parquet"], version = "^2.2.2" }
 openpyxl = "^3.1.5"
 xlrd = "^2.0.1"
 nbformat = "^5.10.4"
-nbclient = "^0.10.0"
+nbclient = ">=0.10.0,<1.0"
 matplotlib = "^3.9.2"
 altair = { extras = ["save"], version = "*" }
 itables = "^2.2.2"
@@ -30,6 +30,10 @@ kaleido = "^0.2.0"
 vl-convert-python = "^1.7.0"
 dataframe-image = "^0.2.6"
 pyyaml = "^6.0.2"
+beautifulsoup4 = "^4.12"
+networkx = ">=3.0"
+psutil = ">=5.9"
+requests = "^2.31"
 
 # optional doc depencencies, follow approach as described here:
 # https://github.com/python-poetry/poetry/issues/2567#issuecomment-646766059
